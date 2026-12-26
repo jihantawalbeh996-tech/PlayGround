@@ -46,7 +46,7 @@ const state={t:0,health:100,ammo:300,score:0,kills:0,missiles:4,shake:0,objects:
 let plane={x:0,y:0,z:1,roll:0,pitch:0,fire:0};
 function reset(){Object.assign(state,{t:0,health:100,ammo:300,score:0,kills:0,missiles:4,shake:0,objects:[],bullets:[],enemyBullets:[],particles:[],speed:410,altitude:900,heading:0});plane={x:0,y:0,z:1,roll:0,pitch:0,fire:0};for(let i=0;i<34;i++)spawnTarget(i);playing=true;ended=false;document.getElementById('start').classList.add('hidden');document.getElementById('gameover').style.display='none';document.getElementById('crosshair').classList.remove('hidden')}
 function spawnTarget(i){const road=(i%2===0?-1:1)*(90+i%5*30);state.objects.push({type:i%5===0?'radar':(i%3===0?'truck':'tank'),x:(Math.random()*1200-600),y: (i*260+400+Math.random()*180),road,life:3+(i%3),hit:false,turn:Math.random()*6})}
-addEventListener('keydown',e=>{keys[e.key.toLowerCase()]=true;if(e.key.toLower' '];) return false});
+addEventListener('keydown',e=>{keys[e.key.toLowerCase()]=true;if(e.key===' ')e.preventDefault();});
 addEventListener('keyup',e=>keys[e.key.toLowerCase()]=false);
 canvas.addEventListener('mousemove',e=>{mouse.x=e.clientX;mouse.y=e.clientY});canvas.addEventListener('mousedown',()=>mouse.down=true);addEventListener('mouseup',()=>mouse.down=false);
 document.getElementById('play').onclick=reset;document.getElementById('retry').onclick=reset;

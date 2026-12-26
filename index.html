@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Skyfront — واجهة طيران</title>
+  <style>
+    *{box-sizing:border-box} html,body{width:100%;height:100%;margin:0;overflow:hidden;background:#07111f;font-family:Tahoma,"Segoe UI",sans-serif;color:white}
+    canvas{display:block;width:100%;height:100%;cursor:crosshair}
+    #hud{position:absolute;inset:0;pointer-events:none;text-shadow:0 2px 6px #000}
+    .topbar{position:absolute;top:20px;left:24px;right:24px;height:46px;display:flex;justify-content:space-between;align-items:flex-start}
+    .brand{direction:ltr;text-align:left}.brand .name{font-weight:900;font-size:20px;letter-spacing:5px}.brand .sub{font-size:9px;color:#a7bed6;letter-spacing:2px}
+    .mission{text-align:center}.mission b{display:block;font-size:13px}.mission span{font-size:10px;color:#bbcede}
+    .clock{text-align:right}.clock b{font-family:monospace;font-size:16px}.clock span{display:block;font-size:9px;color:#bbcede}
+    #status{position:absolute;right:26px;top:92px;text-align:right}.meter{width:230px;margin:7px 0}.meter-title{display:flex;justify-content:space-between;font-size:10px;margin-bottom:4px}.track{height:5px;background:rgba(255,255,255,.12);border-radius:5px;overflow:hidden}.fill{height:100%;width:100%;border-radius:5px;background:#65dfbd;transition:width .15s}.ammo .fill{background:#69b9ff}
+    #radar{position:absolute;right:28px;bottom:30px;width:170px;height:170px;border:1px solid rgba(164,210,238,.3);border-radius:50%;background:radial-gradient(circle,rgba(70,145,180,.12),rgba(3,17,29,.72));direction:ltr}
+    #radar canvas{position:absolute;width:100%;height:100%;border-radius:50%}
+    .radar-label{position:absolute;font-size:8px;color:#8fb4c8}.n{top:-15px;left:82px}.e{right:-12px;top:80px}.s{bottom:-15px;left:82px}.w{left:-12px;top:80px}
+    #controls{position:absolute;left:28px;bottom:30px;width:210px;font-size:10px;direction:ltr;color:#c9d8e3}.control-row{display:flex;align-items:center;margin:6px 0}.key{width:28px;height:24px;border:1px solid rgba(200,220,235,.35);border-radius:4px;display:grid;place-items:center;margin-right:7px;background:rgba(5,18,31,.55);font-weight:bold}
+    #crosshair{position:absolute;width:58px;height:58px;transform:translate(-50%,-50%);border:1px solid rgba(180,225,255,.5);border-radius:50%}.ch-h,.ch-v{position:absolute;background:rgba(180,225,255,.75)}.ch-h{height:1px;width:76px;left:-9px;top:28px}.ch-v{width:1px;height:76px;left:28px;top:-9px}#crosshair:before,#crosshair:after{content:"";position:absolute;width:8px;height:8px;border:1px solid #a4daf5}.cross1{left:-16px;top:24px}.cross2{right:-16px;top:24px}
+    #message{position:absolute;left:50%;top:22%;transform:translateX(-50%);text-align:center;font-size:13px;letter-spacing:1px;opacity:0;transition:.25s}.danger{color:#ffb0a5!important}.bonus{color:#86ecc8!important}
+    #start,#gameover{position:absolute;inset:0;display:grid;place-items:center;background:linear-gradient(90deg,rgba(2,10,18,.88),rgba(2,12,22,.35),rgba(2,10,18,.88));pointer-events:auto;text-align:center}
+    .panel{direction:rtl;border:1px solid rgba(153,206,235,.25);background:rgba(5,21,34,.82);padding:32px 44px;border-radius:8px;box-shadow:0 20px 80px rgba(0,0,0,.5);backdrop-filter:blur(8px)}
+    .panel h1{margin:0 0 8px;font-size:38px;letter-spacing:2px}.panel p{margin:8px 0 24px;color:#c2d4df;font-size:13px}.panel button{border:1px solid #84bad3;background:#c5e8f4;color:#09202e;border-radius:4px;padding:12px 34px;font:900 14px Tahoma;cursor:pointer}.panel button:hover{background:white}
+    #gameover{display:none}.hidden{display:none!important}
+  </style>
+</head>
+<body>
+  <canvas id="game"></canvas>
+  <div id="hud">
+    <div class="topbar"><div class="brand"><div class="name">SKYFRONT</div><div class="sub">TACTICAL AIR COMMAND</div></div><div class="mission"><b id="missionName">عملية الطائر الحادي عشر</b><span>طوق جوي — منطقة القتال</span></div><div class="clock"><b id="clock">00:00</b><span>وقت المهمة</span></div></div>
+    <div id="status"><div class="meter"><div class="meter-title"><span>درع الطائرة</span><span id="healthText">100%</span></div><div class="track"><div class="fill" id="health"></div></div></div><div class="meter ammo"><div class="meter-title"><span>الرشاش</span><span id="ammoText">300</span></div><div class="track"><div class="fill" id="ammo"></div></div></div></div>
+    <div id="radar"><canvas id="radarCanvas"></canvas><span class="radar-label n">N</span><span class="radar-label e">E</span><span class="radar-label s">S</span><span class="radar-label w">W</span></div>
+    <div id="controls"><div class="control-row"><span class="key">W</span><span>طيران للأمام</span></div><div class="control-row"><span class="key">A D</span><span>انعطاف</span></div><div class="control-row"><span class="key">MOUSE</span><span>توجيه السلاح</span></div><div class="control-row"><span class="key">F</span><span>إطلاق الصواريخ</span></div></div>
+    <div id="crosshair" class="hidden"><i class="ch-h"></i><i class="ch-v"></i></div>
+    <div id="message"></div>
+  </div>
+  <div id="start"><div class="panel"><h1>SKYFRONT</h1><p>دمر الدبابات والدفاعات الجوية. تجنب نيران العدو والطيران المنخفض.</p><button id="play">ابدأ المهمة</button></div></div>
+  <div id="gameover"><div class="panel"><h1 id="endTitle">انتهت المهمة</h1><p id="endStats"></p><button id="retry">أعد المحاولة</button></div></div>
+<script>
+const canvas=document.getElementById('game'),ctx=canvas.getContext('2d');
+const radar=document.getElementById('radarCanvas'),rctx=radar.getContext('2d');
+let W,H,DPR,keys={},mouse={x:0,y:0,down:false},playing=false,ended=false;
+function resize(){DPR=Math.min(devicePixelRatio||1,2);W=innerWidth;H=innerHeight;canvas.width=W*DPR;canvas.height=H*DPR;ctx.setTransform(DPR,0,0,DPR,0,0);radar.width=170*DPR;radar.height=170*DPR;rctx.setTransform(DPR,0,0,DPR,0,0)}addEventListener('resize',resize);resize();
+const state={t:0,health:100,ammo:300,score:0,kills:0,missiles:4,shake:0,objects:[],bullets:[],enemyBullets:[],particles:[],speed:410,altitude:900,heading:0};
+let plane={x:0,y:0,z:1,roll:0,pitch:0,fire:0};
+function reset(){Object.assign(state,{t:0,health:100,ammo:300,score:0,kills:0,missiles:4,shake:0,objects:[],bullets:[],enemyBullets:[],particles:[],speed:410,altitude:900,heading:0});plane={x:0,y:0,z:1,roll:0,pitch:0,fire:0};for(let i=0;i<34;i++)spawnTarget(i);playing=true;ended=false;document.getElementById('start').classList.add('hidden');document.getElementById('gameover').style.display='none';document.getElementById('crosshair').classList.remove('hidden')}
+function spawnTarget(i){const road=(i%2===0?-1:1)*(90+i%5*30);state.objects.push({type:i%5===0?'radar':(i%3===0?'truck':'tank'),x:(Math.random()*1200-600),y: (i*260+400+Math.random()*180),road,life:3+(i%3),hit:false,turn:Math.random()*6})}
+addEventListener('keydown',e=>{keys[e.key.toLowerCase()]=true;if(e.key.toLower' '];) return false});
+addEventListener('keyup',e=>keys[e.key.toLowerCase()]=false);
+canvas.addEventListener('mousemove',e=>{mouse.x=e.clientX;mouse.y=e.clientY});canvas.addEventListener('mousedown',()=>mouse.down=true);addEventListener('mouseup',()=>mouse.down=false);
+document.getElementById('play').onclick=reset;document.getElementById('retry').onclick=reset;
+function worldToScreen(o){const dx=o.x-plane.x,dy=o.y-plane.y-(state.speed*state.t);const scale=900/(900+Math.max(0,dy));return{x:W/2+dx*scale*1.1,y:H*.58-dy*.04*scale-plane.pitch*20,scale,visible:dy>-900&&dy<1300}}
+function shoot(){if(state.ammo<=0)return;state.ammo--;const cx=W/2+(mouse.x-W/2)*.12,cy=H*.58+(mouse.y-H*.58)*.12;state.bullets.push({x:plane.x+(mouse.x-W/2)*.7,y:0,t:0,xv:(mouse.x-W/2)*1.7,yv:0});plane.fire=.08}
+function missile(){if(state.missiles<=0)return;state.missiles--;let target=null,min=999999;for(const o of state.objects){if(o.life>0){const s=worldToScreen(o);if(s.visible){const d=Math.hypot(s.x-mouse.x,s.y-mouse.y);if(d<min){min=d;target=o}}}}state.bullets.push({missile:true,x:plane.x,y:0,t:0,target,xv:0,yv:0});state.score+=0}
+addEventListener('keydown',e=>{if(e.key.toLowerCase()==='f')missile()});
+function spawnSmoke(x,y){for(let i=0;i<8;i++)state.particles.push({x,y,vx:(Math.random()-5)*30,vy:-10-Math.random()*25,life:.5+Math.random()*1.2,size:5+Math.random()*12,smoke:true})}
+function damage(n){state.health=Math.max(0,state.health-n);state.shake=Math.max(state.shake,8);if(state.health<=0)finish(false)}
+function finish(win){playing=false;ended=true;document.getElementById('crosshair').classList.add('hidden');document.getElementById('gameover').style.display='grid';document.getElementById('endTitle').textContent=win?'نجحت المهمة':'أُسقطت الطائرة';document.getElementById('endStats').textContent=`النتيجة ${state.score} — الأهداف المدمرة ${state.kills}`}
+function update(dt){if(!playing)return;state.t+=dt;const turn=(keys['d']?1:0)-(keys['a']?1:0);plane.roll+=(turn-plane.roll)*dt*4;plane.x+=turn*dt*180;plane.x=Math.max(-650,Math.min(650,plane.x));if(keys['w'])state.speed+=dt*70;else state.speed-=dt*25;state.speed=Math.max(300,Math.min(520,state.speed));state.altitude+=((keys['s']?-1:1)*20)*dt;state.heading+=plane.roll*dt*.3;plane.pitch+=(((mouse.y-H*.58)/H*45)-plane.pitch)*dt*3;
+ if(mouse.down||keys[' ']){plane.fire-=dt;if(plane.fire<=0){shoot();plane.fire=.075}}
+ for(const o of state.objects){if(o.life<=0)continue; o.turn+=dt;if(o.turn>4+Math.random()*2&&o.type==='radar'){} const dy=o.y-plane.y-state.speed*state.t; if(o.type==='radar'||o.type==='tank'){if(dy>-20&&dy<120&&Math.random()<dt*.08&&!o.hit){state.enemyBullets.push({x:o.x,y:dy,t:0,xv:(plane.x-o.x)*.008,yv:0});}}}
+ for(const b of state.bullets){b.t+=dt;if(b.missile){if(b.target&&b.target.life>0){const s=worldToScreen(b.target);b.x+=(s.x-W/2-b.x)*dt*2;b.y+=0}else b.y+=dt*700}else{b.x+=b.xv*dt;b.y+=b.yv*dt+dt*900}}
+ for(const b of state.enemyBullets){b.t+=dt;b.x-=b.xv*dt;b.y+=250*dt;if(Math.abs(b.x-plane.x)<55&&b.y>380){damage(7);b.dead=true}}
+ for(const b of state.bullets){if(b.missile){for(const o of state.objects){if(o.life>0){const s=worldToScreen(o),dist=Math.hypot(s.x-(W/2+b.x),s.y-(H*.58+b.y));if(dist<35){o.life=0;state.kills++;state.score+=500;spawnSmoke(s.x,s.y);b.dead=true}}}}else{for(const o of state.objects){if(o.life>0){const s=worldToScreen(o);if(s.visible&&s.scale>.25&&Math.abs(s.x-(W/2+b.x*.22))<18*s.scale&&Math.abs(s.y-(H*.58+b.y*.05))<16*s.scale){o.life-=1;b.dead=true;if(o.life<=0){state.kills++;state.score+=100;spawnSmoke(s.x,s.y)}}}}}}
+ state.bullets=state.bullets.filter(b=>!b.dead&&b.t<3);state.enemyBullets=state.enemyBullets.filter(b=>!b.dead&&b.t<5);
+ for(const p of state.particles){p.life-=dt;p.x+=p.vx*dt;p.y+=p.vy*dt;p.size+=dt*8}state.particles=state.particles.filter(p=>p.life>0);
+ if(state.health<100&&Math.random()<dt*.03)state.health=Math.min(100,state.health+.1);
+ if(state.kills>=20)finish(true);document.getElementById('health').style.width=state.health+'%';document.getElementById('healthText').textContent=Math.round(state.health)+'%';document.getElementById('ammo').style.width=(state.ammo/300*100)+'%';document.getElementById('ammoText').textContent=state.ammo;document.getElementById('clock').textContent=String(Math.floor(state.t/60)).padStart(2,'0')+':'+String(Math.floor(state.t%60)).padStart(2,'0')
+}
+function drawSky(){const grd=ctx.createLinearGradient(0,0,0,H);grd.addColorStop(0,'#86b9d1');grd.addColorStop(.55,'#c9dae0');grd.addColorStop(.56,'#6f7d76');grd.addColorStop(1,'#29372f');ctx.fillStyle=grd;ctx.fillRect(0,0,W,H);ctx.globalAlpha=.7;ctx.fillStyle='#f1f5ef';for(let i=0;i<12;i++){let x=((i*137-state.t*5)% (W+300))-150,y=110+(i*67)%240;ctx.beginPath();ctx.ellipse(x,y,42+(i%3)*18,8,0,0,7);ctx.fill()}ctx.globalAlpha=1}
+function drawGround(){ctx.save();ctx.translate(W/2-plane.x*.05,H*.64);ctx.transform(1,0,plane.roll*.08,1,0,0);const horizon=0;ctx.fillStyle='#46513d';ctx.fillRect(-W*2,-20,W*5,H*2);ctx.strokeStyle='rgba(197,202,171,.18)';ctx.lineWidth=1;for(let i=-12;i<13;i++){ctx.beginPath();ctx.moveTo(i*90,0);ctx.lineTo(i*28,H*1.2);ctx.stroke()}for(let z=0;z<18;z++){let y=((z*70-state.t*state.speed*.12)%1260)-100;ctx.strokeStyle='rgba(210,215,180,.12)';ctx.beginPath();ctx.moveTo(-W,y);ctx.lineTo(W,y);ctx.stroke()}ctx.restore();ctx.fillStyle='rgba(45,63,48,.35)';ctx.fillRect(0,H*.66,W,H*.34)}
+function drawTarget(o){const s=worldToScreen(o);if(!s.visible||o.life<=0)return;ctx.save();ctx.translate(s.x,s.y);ctx.scale(s.scale,s.scale);ctx.fillStyle=o.type==='tank'?'#4c5540':(o.type==='truck'?'#75806b':'#5d6758');if(o.type==='tank'){ctx.fillRect(-16,-7,32,14);ctx.fillStyle='#6f795f';ctx.fillRect(-10,-10,20,15);ctx.fillStyle='#232a24';ctx.fillRect(-19,-10,6,20);ctx.fillRect(13,-10,6,20);ctx.fillStyle='#9ba38e';ctx.fillRect(3,-5,22,4)}else if(o.type==='truck'){ctx.fillRect(-17,-8,34,16);ctx.fillStyle='#455f68';ctx.fillRect(-5,-14,15,8)}else{ctx.fillRect(-13,-10,26,18);ctx.fillStyle='#252d2c';ctx.beginPath();ctx.moveTo(-8,-10);ctx.lineTo(0,-25);ctx.lineTo(8,-10);ctx.fill();ctx.strokeStyle='#a9c5b5';ctx.beginPath();ctx.moveTo(0,-25);ctx.lineTo(18,-12);ctx.stroke()}ctx.restore();if(o.life>0&&s.visible&&o.life<3){ctx.fillStyle='#202620';ctx.fillRect(s.x-12,s.y-25,24,3);ctx.fillStyle='#88d2a7';ctx.fillRect(s.x-12,s.y-25,24*(o.life/3),3)}}
+function drawPlane(){ctx.save();ctx.translate(W/2,H*.72);ctx.rotate(plane.roll*.12);ctx.shadowColor='rgba(0,0,0,.35)';ctx.shadowBlur=18;ctx.fillStyle='#b9c8cb';ctx.beginPath();ctx.moveTo(0,-58);ctx.lineTo(18,-18);ctx.lineTo(102,28);ctx.lineTo(92,38);ctx.lineTo(16,17);ctx.lineTo(18,48);ctx.lineTo(48,69);ctx.lineTo(42,78);ctx.lineTo(0,62);ctx.lineTo(-42,78);ctx.lineTo(-48,69);ctx.lineTo(-18,48);ctx.lineTo(-16,17);ctx.lineTo(-92,38);ctx.lineTo(-102,28);ctx.lineTo(-18,-18);ctx.closePath();ctx.fill();ctx.fillStyle='#536773';ctx.beginPath();ctx.moveTo(-10,-45);ctx.quadraticCurveTo(0,-61,10,-45);ctx.lineTo(15,-14);ctx.lineTo(-15,-14);ctx.fill();ctx.fillStyle='#202c31';ctx.fillRect(-4,-12,8,70);ctx.restore();ctx.fillStyle='rgba(160,220,240,.13)';ctx.beginPath();ctx.ellipse(W/2,H*.79,130,18,0,0,7);ctx.fill()}
+function drawHudEffects(){const cross=document.getElementById('crosshair');cross.style.left=mouse.x+'px';cross.style.top=mouse.y+'px';ctx.strokeStyle='rgba(200,230,245,.18)';ctx.setLineDash([4,12]);ctx.beginPath();ctx.moveTo(W/2,H*.72);ctx.lineTo(mouse.x,mouse.y);ctx.stroke();ctx.setLineDash([])}
+function drawRadar(){rctx.clearRect(0,0,170,170);rctx.strokeStyle='rgba(150,210,230,.15)';rctx.beginPath();rctx.arc(85,85,55,0,7);rctx.stroke();rctx.beginPath();rctx.moveTo(85,30);rctx.lineTo(85,140);rctx.moveTo(30,85);rctx.lineTo(140,85);rctx.stroke();rctx.fillStyle='#9de3cf';rctx.beginPath();rctx.moveTo(85,78);rctx.lineTo(91,91);rctx.lineTo(85,88);rctx.lineTo(79,91);rctx.fill();for(const o of state.objects){if(o.life>0){const dx=Math.max(-65,Math.min(65,(o.x-plane.x)/8)),dy=Math.max(-65,Math.min(65,(o.y-state.t*state.speed)/9));rctx.fillStyle='#ff806d';rctx.fillRect(85+dx-2,85+dy-2,4,4)}}}
+function render(){ctx.save();if(state.shake>0){ctx.translate((Math.random()-5)*state.shake,(Math.random()-5)*state.shake);state.shake*=.85}drawSky();drawGround();const objs=[...state.objects].sort((a,b)=>b.y-a.y);for(const o of objs)drawTarget(o);for(const b of state.enemyBullets){ctx.fillStyle='#ffcf75';ctx.beginPath();ctx.arc(W/2+(b.x-plane.x)*.1,430+b.t*250,3,0,7);ctx.fill()}for(const b of state.bullets){ctx.strokeStyle=b.missile?'#f6e3a4':'#ecfbff';ctx.lineWidth=b.missile?4:2;ctx.beginPath();ctx.moveTo(W/2+b.x*.22,H*.72-b.t*400);ctx.lineTo(W/2+b.x*.22+2,H*.72-b.t*400-14);ctx.stroke()}for(const p of state.particles){ctx.globalAlpha=Math.max(0,p.life);ctx.fillStyle=p.smoke?'#9da49c':'#ffbd70';ctx.beginPath();ctx.arc(p.x,p.y,p.size,0,7);ctx.fill()}ctx.globalAlpha=1;drawPlane();drawHudEffects();ctx.restore();drawRadar();if(playing)requestAnimationFrame(loop)}
+let last=performance.now();function loop(now){const dt=Math.min(.033,(now-last)/1000);last=now;update(dt);render()}
+render();
+</script>
+</body>
+</html>
